@@ -8,10 +8,16 @@ import type {
   SeverityTier,
 } from "./types";
 
+export interface SampleScanSeed extends ScanResponse {
+  orig_size?: [number, number];
+  privacy_regions?: { type: string; bbox: number[] }[];
+  base_image?: string;
+}
+
 interface DemoBundle {
   corridors: CorridorPreset[];
   samples: SamplePreset[];
-  sample_scans: Record<string, ScanResponse>;
+  sample_scans: Record<string, SampleScanSeed>;
   incidents: HazardIncident[];
   breakdown: BreakdownCategory[];
 }
@@ -242,6 +248,177 @@ export function downloadIncidentsCsvClient(rows: HazardIncident[]): void {
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
+}
+
+export async function renderSampleScanTriplet(opts: {
+  seed: SampleScanSeed;
+  corridor: CorridorPreset;
+  alpha: number;
+  traffic: number;
+  conf: number;
+}): Promise<ScanResponse> {
+  const { seed, corridor, alpha, traffic, conf } = opts;
+  const baseSrc = seed.base_image || seed.images.original;
+  const imgResp = await fetch(baseSrc);
+  const blob = await imgResp.blob();
+  const bitmap = await createImageBitmap(blob);
+
+  const [origW, origH] = seed.orig_size || [bitmap.width, bitmap.height];
+  const cw = 880;
+  const ch = Math.max(480, Math.round((origH / Math.max(1, origW)) * cw));
+  const sx = cw / Math.max(1, origW);
+  const sy = ch / Math.max(1, origH);
+
+  const origCanvas = document.createElement("canvas");
+  origCanvas.width = cw;
+  origCanvas.height = ch;
+  const origCtx = origCanvas.getContext("2d")!;
+  origCtx.drawImage(bitmap, 0, 0, cw, ch);
+  const originalUrl = origCanvas.toDataURL("image/jpeg", 0.88);
+
+  const privCanvas = document.createElement("canvas");
+  privCanvas.width = cw;
+  privCanvas.height = ch;
+  const privCtx = privCanvas.getContext("2d")!;
+  privCtx.drawImage(origCanvas, 0, 0);
+
+  for (const reg of seed.privacy_regions || []) {
+    const [rx, ry, rw, rh] = reg.bbox;
+    const bx = Math.round(rx * sx);
+    const by = Math.round(ry * sy);
+    const bw = Math.max(12, Math.round(rw * sx));
+    const bh = Math.max(10, Math.round(rh * sy));
+    const tiny = document.createElement("canvas");
+    tiny.width = 7;
+    tiny.height = 5;
+    tiny.getContext("2d")!.drawImage(origCanvas, bx, by, bw, bh, 0, 0, 7, 5);
+    privCtx.imageSmoothingEnabled = false;
+    privCtx.drawImage(tiny, 0, 0, 7, 5, bx, by, bw, bh);
+    privCtx.imageSmoothingEnabled = true;
+    privCtx.strokeStyle = "#F4C13D";
+    privCtx.lineWidth = 2;
+    privCtx.strokeRect(bx, by, bw, bh);
+    const pLabel = `PRIVACY ${String(reg.type || "MASK").toUpperCase()}`;
+    privCtx.font = "bold 13px monospace";
+    const ptw = privCtx.measureText(pLabel).width + 12;
+    const pty = Math.max(0, by - 22);
+    privCtx.fillStyle = "#F4C13D";
+    privCtx.fillRect(bx, pty, ptw, 20);
+    privCtx.fillStyle = "#0D0D0D";
+    privCtx.fillText(pLabel, bx + 6, pty + 14);
+  }
+  const privacyUrl = privCanvas.toDataURL("image/jpeg", 0.88);
+
+  const detCanvas = document.createElement("canvas");
+  detCanvas.width = cw;
+  detCanvas.height = ch;
+  const detCtx = detCanvas.getContext("2d")!;
+  detCtx.drawImage(privCanvas, 0, 0);
+
+  const beta = Number((1 - alpha).toFixed(2));
+  const activeDets = (seed.detections || []).filter(
+    (d) => d.confidence >= conf
+  );
+
+  for (const det of activeDets) {
+    const [x1, y1, x2, y2] = det.bbox;
+    const bx = Math.round(x1 * sx);
+    const by = Math.round(y1 * sy);
+    const bw = Math.max(8, Math.round((x2 - x1) * sx));
+    const bh = Math.max(8, Math.round((y2 - y1) * sy));
+    const wC =
+      det.defect_class === "Pothole"
+        ? 1.0
+        : det.defect_class === "Alligator Crack"
+          ? 0.85
+          : det.defect_class === "Surface Wear"
+            ? 0.3
+            : 0.6;
+    const boxHpi = Number(
+      Math.min(1, alpha * det.area_ratio * wC + beta * traffic).toFixed(2)
+    );
+    const sev = classifyUnitScore(boxHpi);
+    const stroke =
+      sev === "CRITICAL"
+        ? "#F06522"
+        : sev === "MODERATE"
+          ? "#F4C13D"
+          : "#F29BB8";
+
+    detCtx.strokeStyle = stroke;
+    detCtx.lineWidth = 3;
+    detCtx.strokeRect(bx, by, bw, bh);
+
+    const tag = `${det.defect_class.toUpperCase()} ${Math.round(det.confidence * 100)}% HPI ${boxHpi.toFixed(2)}`;
+    detCtx.font = "bold 14px monospace";
+    const tw = detCtx.measureText(tag).width + 14;
+    const ty = Math.max(0, by - 26);
+    detCtx.fillStyle = stroke;
+    detCtx.fillRect(bx, ty, tw, 24);
+    detCtx.fillStyle = "#0D0D0D";
+    detCtx.fillText(tag, bx + 7, ty + 17);
+  }
+  const detectedUrl = detCanvas.toDataURL("image/jpeg", 0.9);
+
+  const count = activeDets.length;
+  const relArea = count
+    ? Number(
+        Math.min(
+          1,
+          activeDets.reduce((s, d) => s + d.area_ratio, 0)
+        ).toFixed(4)
+      )
+    : 0;
+  const domDefect = count ? activeDets[0].defect_class : "Surface Wear";
+  const wC =
+    domDefect === "Pothole"
+      ? 1.0
+      : domDefect === "Alligator Crack"
+        ? 0.85
+        : domDefect === "Surface Wear"
+          ? 0.3
+          : 0.6;
+  const meanConf = count
+    ? Number(
+        (
+          activeDets.reduce((s, d) => s + d.confidence, 0) / count
+        ).toFixed(3)
+      )
+    : 0;
+  const topHpi = count
+    ? Number(Math.min(1, alpha * relArea * wC + beta * traffic).toFixed(2))
+    : 0;
+  const severity = count ? classifyUnitScore(topHpi) : "LOW";
+  const ns = corridor.latitude >= 0 ? "N" : "S";
+  const ew = corridor.longitude >= 0 ? "E" : "W";
+
+  return {
+    ...seed,
+    corridor: corridor.name,
+    road_zone: corridor.road_zone,
+    latitude: corridor.latitude,
+    longitude: corridor.longitude,
+    gps_text: `${Math.abs(corridor.latitude).toFixed(4)} ${ns} ${Math.abs(corridor.longitude).toFixed(4)} ${ew}`,
+    hazards_count: count,
+    dominant_defect: domDefect,
+    class_weight: wC,
+    relative_area: relArea,
+    area_pct: Number((relArea * 100).toFixed(1)),
+    mean_confidence: meanConf,
+    conf_pct: Number((meanConf * 100).toFixed(1)),
+    alpha,
+    beta,
+    traffic_density: traffic,
+    conf_threshold: conf,
+    top_hpi: topHpi,
+    severity,
+    detections: activeDets,
+    images: {
+      detected: detectedUrl,
+      privacy_masked: privacyUrl,
+      original: originalUrl,
+    },
+  };
 }
 
 export async function runBrowserCanvasScan(opts: {

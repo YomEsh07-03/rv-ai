@@ -15,6 +15,7 @@ import {
   downloadIncidentsCsvClient,
   getCloudIncidentsState,
   loadDemoBundle,
+  renderSampleScanTriplet,
   runBrowserCanvasScan,
   updateCloudIncidentStatus,
 } from "./cloudFallback";
@@ -325,15 +326,14 @@ export default function App() {
         const precomputed =
           bundle.sample_scans[key] || bundle.sample_scans.highway_pothole;
         if (precomputed) {
-          setScanResult({
-            ...precomputed,
-            corridor: preset.name,
-            road_zone: preset.road_zone,
+          const rendered = await renderSampleScanTriplet({
+            seed: precomputed,
+            corridor: preset,
             alpha: aVal,
-            beta: Number((1 - aVal).toFixed(2)),
-            traffic_density: td,
-            conf_threshold: cVal,
+            traffic: td,
+            conf: cVal,
           });
+          setScanResult(rendered);
           setActiveTab("detected");
         }
       } catch {

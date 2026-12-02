@@ -2,7 +2,8 @@
 
 **Institution:** MIT Academy of Engineering (MITAOE), Department of Information Technology (SY B.Tech)  
 **Project Guide:** Mr. Dushyant Potdar  
-**Execution Architecture:** 100% Local & Offline Software Pipeline (CUDA GPU Accelerated, Zero Paid Cloud APIs, Zero External IoT Dependencies)
+**Live Cloud Deployment (Vercel):** https://rv-ai-pi.vercel.app  
+**Execution Architecture:** Dual-Mode Web Platform — 100% Local CUDA GPU Pipeline (`api.py` + `frontend/`) with Cloud Demo Bundle on Vercel
 
 ---
 
@@ -30,7 +31,7 @@ Given dashcam or street-level road imagery, R.V AI executes four integrated stag
 | 1 | **Shrawani Kale** | 201 | `202501080176` | Image Processing & OpenCV Privacy Filter | `modules/privacy_filter.py` |
 | 2 | **Asisa Singh** | 202 | `202501080181` | YOLOv8 ML Training & Detection Engine | `modules/detector.py`, `train_model.py` |
 | 3 | **Yomesh Nitin Raut** | 203 | `202501080186` | Data Science & Hazard Priority Index Engine | `modules/hpi_engine.py` |
-| 4 | **Pranv Balokar** | 188 | `202501080114` | Streamlit Web Dashboard & Folium Geospatial Mapping | `app.py`, `modules/geo_mapper.py` |
+| 4 | **Pranv Balokar** | 188 | `202501080114` | Web Dashboard, FastAPI Bridge & Geospatial Mapping | `frontend/`, `api.py`, `app.py`, `modules/geo_mapper.py` |
 
 ---
 
@@ -99,15 +100,18 @@ python -m venv venv
 
 ## 6. Running the Application & Model Training
 
-### One-Click Launch (Windows)
+### One-Click Launch (Windows — FastAPI GPU Backend + React Vite Frontend)
 Double-click `run_app.bat` or run:
 ```powershell
 .\run_app.bat
 ```
+Starts `api.py` on `http://localhost:8000` (CUDA YOLOv8 ensemble + OpenCV privacy filter) and the React + Vite frontend on `http://localhost:5173`.
 
 ### Manual CLI Launch
 ```powershell
-.\venv\Scripts\streamlit.exe run app.py
+.\venv\Scripts\python.exe -m uvicorn api:app --host 127.0.0.1 --port 8000
+cd frontend
+npm run dev
 ```
 
 ### Training / Re-Training Custom YOLOv8 Weights (`models/best.pt`)

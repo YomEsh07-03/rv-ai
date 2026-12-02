@@ -1,6 +1,8 @@
 venv/
 __pycache__/
 *.pyc
+*.cache
+*.tsbuildinfo
 .vercel/
 .env
 .env.*
@@ -9,3 +11,5 @@ frontend/dist/
 node_modules/
 dist/
 models/*.pt
+web/
+server.py

@@ -18,12 +18,8 @@ class RoadDefectDetector:
     }
 
     IGNORED_RAW_LABELS: set[str] = {
-        "heavy-vehicle",
-        "light-vehicle",
-        "pedestrian",
         "speed-bump",
         "speed bump",
-        "other",
         "car",
         "truck",
         "bus",
@@ -121,7 +117,7 @@ class RoadDefectDetector:
         self.is_custom_road_model = self._verify_road_classes()
 
         if len(self.models) >= 2:
-            self.engine_badge = f"YOLOv8 Ensemble ({accel_suffix})"
+            self.engine_badge = f"YOLOv8 Triple WBF Ensemble ({accel_suffix})"
         elif "yolov8m" in self.loaded_model_names[0].lower() or self.loaded_model_names[0] == "best.pt":
             self.engine_badge = f"YOLOv8m ({accel_suffix})"
         elif "yolov8s" in self.loaded_model_names[0].lower():
@@ -150,16 +146,17 @@ class RoadDefectDetector:
             for candidate in [primary_m, secondary_rdd, specialist]:
                 if candidate.exists() and candidate.stat().st_size > 100_000:
                     selected.append(candidate)
-                if len(selected) >= 2:
+                if len(selected) >= 3:
                     break
             if not selected and best_pt.exists():
                 selected.append(best_pt)
         elif requested is not None:
             selected.append(requested)
-            if requested.name != secondary_rdd.name and secondary_rdd.exists():
-                selected.append(secondary_rdd)
-            elif requested.name != primary_m.name and primary_m.exists():
-                selected.append(primary_m)
+            for candidate in [secondary_rdd, primary_m, specialist]:
+                if candidate.exists() and candidate.name not in {p.name for p in selected}:
+                    selected.append(candidate)
+                if len(selected) >= 3:
+                    break
 
         return selected
 
@@ -176,7 +173,7 @@ class RoadDefectDetector:
     @classmethod
     def _normalize_class_name(cls, raw_label: str) -> str | None:
         cleaned = raw_label.strip().lower()
-        if cleaned in cls.IGNORED_RAW_LABELS:
+        if cleaned in cls.IGNORED_RAW_LABELS or cleaned in {"heavy-vehicle", "light-vehicle", "pedestrian", "other"}:
             return None
         if cleaned in cls.LABEL_NORMALIZATION_MAP:
             return cls.LABEL_NORMALIZATION_MAP[cleaned]
@@ -193,40 +190,57 @@ class RoadDefectDetector:
         return None
 
     @staticmethod
+    def _infer_crack_subtype(raw_label: str, bbox: list[float], img_w: int, img_h: int) -> str:
+        bw = max(1.0, float(bbox[2] - bbox[0]))
+        bh = max(1.0, float(bbox[3] - bbox[1]))
+        area_r = (bw * bh) / max(1.0, float(img_w * img_h))
+        low = raw_label.strip().lower()
+        if "severe" in low or area_r >= 0.065:
+            if bw / bh >= 2.2:
+                return "Transverse Crack"
+            if bh / bw >= 2.0:
+                return "Longitudinal Crack"
+            return "Alligator Crack"
+        if bw / bh >= 1.65:
+            return "Transverse Crack"
+        if bh / bw >= 1.35:
+            return "Longitudinal Crack"
+        return "Alligator Crack"
+
+    @staticmethod
     def _box_metrics(
-        box_a: list[int], box_b: list[int]
+        box_a: list[float] | list[int], box_b: list[float] | list[int]
     ) -> tuple[float, float, float]:
-        ax1, ay1, ax2, ay2 = box_a
-        bx1, by1, bx2, by2 = box_b
+        ax1, ay1, ax2, ay2 = float(box_a[0]), float(box_a[1]), float(box_a[2]), float(box_a[3])
+        bx1, by1, bx2, by2 = float(box_b[0]), float(box_b[1]), float(box_b[2]), float(box_b[3])
         ix1 = max(ax1, bx1)
         iy1 = max(ay1, by1)
         ix2 = min(ax2, bx2)
         iy2 = min(ay2, by2)
-        iw = max(0, ix2 - ix1)
-        ih = max(0, iy2 - iy1)
-        inter = float(iw * ih)
+        iw = max(0.0, ix2 - ix1)
+        ih = max(0.0, iy2 - iy1)
+        inter = iw * ih
         if inter <= 0.0:
             return (0.0, 0.0, 0.0)
-        area_a = float(max((ax2 - ax1) * (ay2 - ay1), 1))
-        area_b = float(max((bx2 - bx1) * (by2 - by1), 1))
+        area_a = max((ax2 - ax1) * (ay2 - ay1), 1.0)
+        area_b = max((bx2 - bx1) * (by2 - by1), 1.0)
         union = area_a + area_b - inter
         iou = inter / max(union, 1.0)
         containment_min = inter / max(min(area_a, area_b), 1.0)
-        containment_b = inter / area_b
-        return (iou, containment_min, containment_b)
+        containment_a = inter / area_a
+        return (iou, containment_min, containment_a)
 
-    def _extract_predictions(
+    def _collect_raw_pass(
         self,
         results_list: list[Any],
         offsets: list[tuple[int, int]],
         img_w: int,
         img_h: int,
         source_pass: str,
+        model_idx: int,
+        flipped: bool = False,
     ) -> list[dict[str, Any]]:
-        frame_area = float(max(img_w * img_h, 1))
-        min_cy = 0.22 * float(img_h)
-        raw_dets: list[dict[str, Any]] = []
-
+        collected: list[dict[str, Any]] = []
         for res, (ox, oy) in zip(results_list, offsets):
             if res.boxes is None or len(res.boxes) == 0:
                 continue
@@ -234,157 +248,230 @@ class RoadDefectDetector:
             xyxy_arr = res.boxes.xyxy.detach().cpu().numpy()
             conf_arr = res.boxes.conf.detach().cpu().numpy()
             cls_arr = res.boxes.cls.detach().cpu().numpy().astype(int)
+            orig_h, orig_w = res.orig_shape
 
             for coords, conf_val, cls_id in zip(xyxy_arr, conf_arr, cls_arr):
-                raw_name = str(names_map.get(int(cls_id), ""))
-                norm_name = self._normalize_class_name(raw_name)
-                if norm_name is None:
-                    continue
+                raw_name = str(names_map.get(int(cls_id), "")).strip()
+                c0, c1, c2, c3 = float(coords[0]), float(coords[1]), float(coords[2]), float(coords[3])
+                if flipped:
+                    c0, c2 = float(orig_w) - c2, float(orig_w) - c0
 
-                x1 = max(0, min(img_w - 2, int(round(coords[0])) + ox))
-                y1 = max(0, min(img_h - 2, int(round(coords[1])) + oy))
-                x2 = max(x1 + 2, min(img_w, int(round(coords[2])) + ox))
-                y2 = max(y1 + 2, min(img_h, int(round(coords[3])) + oy))
+                x1 = max(0.0, min(float(img_w - 2), c0 + float(ox)))
+                y1 = max(0.0, min(float(img_h - 2), c1 + float(oy)))
+                x2 = max(x1 + 2.0, min(float(img_w), c2 + float(ox)))
+                y2 = max(y1 + 2.0, min(float(img_h), c3 + float(oy)))
 
-                bw = x2 - x1
-                bh = y2 - y1
-                if bw < 8 or bh < 6:
-                    continue
-
-                cy = 0.5 * float(y1 + y2)
-                if cy < min_cy:
-                    continue
-
-                conf_f = float(conf_val)
-                if (
-                    float(bw) > 0.45 * float(img_w)
-                    and float(bh) > 0.45 * float(img_h)
-                    and conf_f < 0.70
-                ):
-                    continue
-
-                area_ratio = float(bw * bh) / frame_area
-                raw_dets.append(
+                collected.append(
                     {
-                        "class_id": self.DEFECT_CLASS_IDS.get(norm_name, 0),
-                        "hazard_type": norm_name,
-                        "confidence": round(conf_f, 4),
+                        "raw_label": raw_name,
+                        "conf": float(conf_val),
                         "bbox": [x1, y1, x2, y2],
-                        "area_ratio": round(area_ratio, 4),
-                        "source_pass": source_pass,
+                        "pass_tag": source_pass,
+                        "model_idx": model_idx,
                     }
                 )
+        return collected
 
-        return raw_dets
-
-    def _smart_merge_detections(
-        self, candidates: list[dict[str, Any]], img_w: int, img_h: int
-    ) -> list[dict[str, Any]]:
-        if not candidates:
-            return []
-
+    def _wbf_fuse_and_filter(
+        self,
+        raw_preds: list[dict[str, Any]],
+        img_w: int,
+        img_h: int,
+        active_conf: float,
+    ) -> tuple[list[dict[str, Any]], list[list[float]], list[list[float]]]:
         frame_area = float(max(img_w * img_h, 1))
-        class_priority = {
-            "Pothole": 5,
-            "Alligator Crack": 4,
-            "Longitudinal Crack": 3,
-            "Transverse Crack": 2,
-            "Structural Crack": 1,
-        }
+        vehicles: list[list[float]] = []
+        pedestrians: list[list[float]] = []
+        corroborators: list[dict[str, Any]] = []
+        defect_cands: list[dict[str, Any]] = []
 
-        ordered = sorted(
-            candidates,
-            key=lambda d: (
-                d["confidence"] + (0.04 if d.get("source_pass") == "full" else 0.0),
-                class_priority.get(d["hazard_type"], 1),
-            ),
+        for item in raw_preds:
+            raw_low = item["raw_label"].lower()
+            b = item["bbox"]
+            c = float(item["conf"])
+
+            if raw_low in {"heavy-vehicle", "light-vehicle"}:
+                if c >= 0.32 and item["pass_tag"] in {"full", "flip"}:
+                    vehicles.append(b)
+                continue
+            if raw_low == "pedestrian":
+                if c >= 0.35 and item["pass_tag"] in {"full", "flip"}:
+                    pedestrians.append(b)
+                continue
+            if raw_low == "other":
+                if c >= 0.28:
+                    corroborators.append(item)
+                continue
+            if raw_low in self.IGNORED_RAW_LABELS or not raw_low:
+                continue
+
+            bw = b[2] - b[0]
+            bh = b[3] - b[1]
+            cy = 0.5 * (b[1] + b[3])
+            area_r = (bw * bh) / frame_area
+
+            if bw < 12.0 or bh < 10.0 or cy < 0.25 * float(img_h):
+                continue
+            if area_r < 0.0028 and cy < 0.47 * float(img_h):
+                continue
+            if bw > 0.78 * float(img_w) and c < 0.44:
+                continue
+            if item["pass_tag"] == "tile" and area_r < 0.0052 and c < 0.52:
+                continue
+
+            norm_name = self._normalize_class_name(item["raw_label"])
+            if norm_name is None:
+                continue
+            if norm_name == "Structural Crack":
+                norm_name = self._infer_crack_subtype(item["raw_label"], b, img_w, img_h)
+
+            in_vehicle = False
+            for vb in vehicles:
+                vx1, vy1, vx2, vy2 = vb
+                vw = max(1.0, vx2 - vx1)
+                vh = max(1.0, vy2 - vy1)
+                _, _, cont_in_veh = self._box_metrics(b, vb)
+                if cont_in_veh >= 0.52 and b[3] <= vy2 + 0.06 * vh:
+                    in_vehicle = True
+                    break
+                if (
+                    vx1 - 0.06 * vw <= 0.5 * (b[0] + b[2]) <= vx2 + 0.06 * vw
+                    and abs(b[1] - vy2) < 0.14 * vh
+                    and area_r < 0.018
+                    and c < 0.58
+                ):
+                    in_vehicle = True
+                    break
+            if in_vehicle:
+                continue
+
+            defect_cands.append(
+                {
+                    "hazard_type": norm_name,
+                    "conf": c,
+                    "bbox": b,
+                    "area_r": area_r,
+                    "pass_tag": item["pass_tag"],
+                    "model_idx": int(item["model_idx"]),
+                }
+            )
+
+        defect_cands.sort(
+            key=lambda d: d["conf"] + (0.04 if d["pass_tag"] == "full" else 0.0),
             reverse=True,
         )
 
-        merged_same: list[dict[str, Any]] = []
-        for cand in ordered:
-            c_box = cand["bbox"]
-            c_type = cand["hazard_type"]
-            duplicate_idx = -1
-
-            for idx, kept in enumerate(merged_same):
-                k_type = kept["hazard_type"]
-                same_group = (c_type == k_type) or (
-                    "Crack" in c_type and k_type == "Structural Crack"
-                ) or (c_type == "Structural Crack" and "Crack" in k_type)
-                if not same_group:
+        clusters: list[dict[str, Any]] = []
+        for cand in defect_cands:
+            cb = cand["bbox"]
+            ct = cand["hazard_type"]
+            best_k = -1
+            best_iou = 0.0
+            for k, cl in enumerate(clusters):
+                if ct != cl["hazard_type"]:
                     continue
+                iou, cont_min, _ = self._box_metrics(cb, cl["bbox"])
+                iou_thr = 0.28 if "Crack" in ct else 0.35
+                cont_thr = 0.55 if "Crack" in ct else 0.60
+                if iou >= iou_thr or cont_min >= cont_thr:
+                    if iou > best_iou:
+                        best_iou = iou
+                        best_k = k
 
-                iou, cont_min, _ = self._box_metrics(c_box, kept["bbox"])
-                same_thresh = 0.34 if c_type == "Alligator Crack" and k_type == "Alligator Crack" else 0.42
-                cont_thresh = 0.55 if c_type == "Alligator Crack" and k_type == "Alligator Crack" else 0.65
-                if iou > same_thresh or cont_min > cont_thresh:
-                    duplicate_idx = idx
-                    break
-
-            if duplicate_idx >= 0:
-                kept = merged_same[duplicate_idx]
-                kx1, ky1, kx2, ky2 = kept["bbox"]
-                cx1, cy1, cx2, cy2 = c_box
-                k_area = (kx2 - kx1) * (ky2 - ky1)
-                c_area = (cx2 - cx1) * (cy2 - cy1)
-
-                if (
-                    cand.get("source_pass") == "full"
-                    and kept.get("source_pass") == "tile"
-                    and c_area > k_area
-                    and cand["confidence"] >= kept["confidence"] - 0.12
-                ):
-                    kept["bbox"] = [min(kx1, cx1), min(ky1, cy1), max(kx2, cx2), max(ky2, cy2)]
-                    nx1, ny1, nx2, ny2 = kept["bbox"]
-                    kept["area_ratio"] = round(
-                        float((nx2 - nx1) * (ny2 - ny1)) / frame_area, 4
-                    )
-
-                if kept["hazard_type"] == "Structural Crack" and c_type != "Structural Crack":
-                    kept["hazard_type"] = c_type
-                    kept["class_id"] = self.DEFECT_CLASS_IDS.get(c_type, 0)
-
-                kept["confidence"] = round(max(kept["confidence"], cand["confidence"]), 3)
+            if best_k >= 0:
+                cl = clusters[best_k]
+                cl["members"].append(cand)
+                cl["models"].add(cand["model_idx"])
+                cl["passes"].add(cand["pass_tag"])
+                seed_area = cl["seed_area"]
+                close_members = [
+                    m for m in cl["members"] if 0.45 * seed_area <= m["area_r"] <= 1.85 * seed_area
+                ] or cl["members"][:1]
+                weights = np.array(
+                    [m["conf"] * (1.25 if m["pass_tag"] == "full" else 0.90) for m in close_members],
+                    dtype=np.float64,
+                )
+                boxes = np.array([m["bbox"] for m in close_members], dtype=np.float64)
+                cl["bbox"] = (np.sum(boxes * weights[:, None], axis=0) / float(np.sum(weights))).tolist()
             else:
-                entry = dict(cand)
-                entry["confidence"] = round(float(entry["confidence"]), 3)
-                merged_same.append(entry)
+                clusters.append(
+                    {
+                        "hazard_type": ct,
+                        "bbox": list(cb),
+                        "seed_area": cand["area_r"],
+                        "members": [cand],
+                        "models": {cand["model_idx"]},
+                        "passes": {cand["pass_tag"]},
+                    }
+                )
 
-        potholes = [d for d in merged_same if d["hazard_type"] == "Pothole"]
+        fused_list: list[dict[str, Any]] = []
+        for cl in clusters:
+            b = cl["bbox"]
+            by_model: dict[int, float] = {}
+            for m in cl["members"]:
+                mid = m["model_idx"]
+                by_model[mid] = max(by_model.get(mid, 0.0), float(m["conf"]))
+
+            sorted_model_confs = sorted(by_model.values(), reverse=True)
+            top_c = sorted_model_confs[0]
+            second_model_c = sorted_model_confs[1] if len(sorted_model_confs) >= 2 else 0.0
+
+            corr_best = 0.0
+            for corr in corroborators:
+                iou, cont_min, _ = self._box_metrics(b, corr["bbox"])
+                if iou >= 0.35 or cont_min >= 0.60:
+                    corr_best = max(corr_best, float(corr["conf"]))
+
+            second_arch = max(second_model_c, corr_best)
+            if second_arch > 0.0:
+                fused_c = min(0.98, top_c + 0.34 * (1.0 - top_c) * second_arch)
+            elif len(cl["passes"]) >= 2:
+                fused_c = min(0.96, top_c + 0.10 * (1.0 - top_c))
+            else:
+                fused_c = top_c * 0.90
+
+            area_r = ((b[2] - b[0]) * (b[3] - b[1])) / frame_area
+            min_req = (
+                active_conf
+                if ("full" in cl["passes"] or second_arch > 0.0 or len(cl["passes"]) >= 2)
+                else max(active_conf + 0.12, 0.38)
+            )
+            if area_r < 0.0040 and second_arch == 0.0 and fused_c < 0.62:
+                continue
+            if fused_c < min_req:
+                continue
+
+            x1 = int(round(max(0.0, min(float(img_w - 2), b[0]))))
+            y1 = int(round(max(0.0, min(float(img_h - 2), b[1]))))
+            x2 = int(round(max(float(x1 + 2), min(float(img_w), b[2]))))
+            y2 = int(round(max(float(y1 + 2), min(float(img_h), b[3]))))
+            fused_area = float((x2 - x1) * (y2 - y1)) / frame_area
+            if fused_area < 0.0032 and fused_c < 0.82:
+                continue
+
+            fused_list.append(
+                {
+                    "class_id": self.DEFECT_CLASS_IDS.get(cl["hazard_type"], 0),
+                    "hazard_type": cl["hazard_type"],
+                    "confidence": round(float(fused_c), 3),
+                    "bbox": [x1, y1, x2, y2],
+                    "area_ratio": round(fused_area, 4),
+                }
+            )
+
+        potholes = [d for d in fused_list if d["hazard_type"] == "Pothole"]
         filtered: list[dict[str, Any]] = []
-
-        for det in merged_same:
-            dtype = det["hazard_type"]
-            if dtype in {"Transverse Crack", "Structural Crack", "Alligator Crack"} and potholes:
-                suppressed_by_pothole = False
-                covered_pothole_inter = 0.0
-                d_box = det["bbox"]
-                d_area = float(max((d_box[2] - d_box[0]) * (d_box[3] - d_box[1]), 1))
-
+        for det in fused_list:
+            if det["hazard_type"] != "Pothole" and potholes:
+                suppressed = False
                 for ph in potholes:
-                    iou, cont_min, cont_ph = self._box_metrics(d_box, ph["bbox"])
-                    if dtype == "Alligator Crack":
-                        if (iou > 0.50 or cont_ph > 0.80) and ph["confidence"] >= det["confidence"]:
-                            suppressed_by_pothole = True
-                            break
-                    else:
-                        if iou > 0.35 or cont_min > 0.60 or cont_ph > 0.60:
-                            suppressed_by_pothole = True
-                            break
-                        ix1 = max(d_box[0], ph["bbox"][0])
-                        iy1 = max(d_box[1], ph["bbox"][1])
-                        ix2 = min(d_box[2], ph["bbox"][2])
-                        iy2 = min(d_box[3], ph["bbox"][3])
-                        if ix2 > ix1 and iy2 > iy1:
-                            covered_pothole_inter += float((ix2 - ix1) * (iy2 - iy1))
-
-                if suppressed_by_pothole or (
-                    dtype != "Alligator Crack" and (covered_pothole_inter / d_area > 0.45)
-                ):
+                    iou, cont_min, _ = self._box_metrics(det["bbox"], ph["bbox"])
+                    if (iou > 0.40 or cont_min > 0.65) and ph["confidence"] >= det["confidence"] - 0.05:
+                        suppressed = True
+                        break
+                if suppressed:
                     continue
-
-            det.pop("source_pass", None)
             filtered.append(det)
 
         for det in filtered:
@@ -394,7 +481,7 @@ class RoadDefectDetector:
             key=lambda d: (d["quick_hpi"], d["confidence"]),
             reverse=True,
         )
-        return filtered[:25]
+        return filtered[:20], vehicles, pedestrians
 
     @classmethod
     def _estimate_normalized_hpi(cls, det: dict[str, Any], cluster_count: int) -> float:
@@ -532,7 +619,7 @@ class RoadDefectDetector:
         self,
         image_bgr: np.ndarray,
         conf_threshold: float | None = None,
-        iou_threshold: float = 0.45,
+        iou_threshold: float = 0.50,
         tiled_ensemble: bool = True,
         enable_cv_fallback: bool = False,
     ) -> dict[str, Any]:
@@ -542,87 +629,146 @@ class RoadDefectDetector:
         active_conf = (
             float(conf_threshold) if conf_threshold is not None else self.conf_threshold
         )
+        raw_query_conf = max(0.13, active_conf * 0.58)
         img_h, img_w = image_bgr.shape[:2]
 
         start_t = time.perf_counter()
-        all_candidates: list[dict[str, Any]] = []
+        raw_preds: list[dict[str, Any]] = []
 
         active_models = self.models if tiled_ensemble else self.models[:1]
         fp16_opt = "fp16" if self.use_half else None
+        flipped_bgr = cv2.flip(image_bgr, 1) if tiled_ensemble else None
 
-        for mdl in active_models:
+        for m_idx, mdl in enumerate(active_models):
             full_results = mdl.predict(
                 source=image_bgr,
-                imgsz=1024,
-                conf=active_conf,
+                imgsz=960,
+                conf=raw_query_conf,
                 iou=iou_threshold,
-                augment=bool(tiled_ensemble),
                 quantize=fp16_opt,
                 device=self.device,
                 verbose=False,
             )
-            all_candidates.extend(
-                self._extract_predictions(
+            raw_preds.extend(
+                self._collect_raw_pass(
                     list(full_results),
                     [(0, 0)],
                     img_w=img_w,
                     img_h=img_h,
                     source_pass="full",
+                    model_idx=m_idx,
+                    flipped=False,
                 )
             )
+            if flipped_bgr is not None:
+                flip_results = mdl.predict(
+                    source=flipped_bgr,
+                    imgsz=640,
+                    conf=raw_query_conf,
+                    iou=iou_threshold,
+                    quantize=fp16_opt,
+                    device=self.device,
+                    verbose=False,
+                )
+                raw_preds.extend(
+                    self._collect_raw_pass(
+                        list(flip_results),
+                        [(0, 0)],
+                        img_w=img_w,
+                        img_h=img_h,
+                        source_pass="flip",
+                        model_idx=m_idx,
+                        flipped=True,
+                    )
+                )
 
-        if tiled_ensemble and img_w >= 320 and img_h >= 240:
-            road_y_start = int(round(float(img_h) * 0.22))
-            road_h = max(64, img_h - road_y_start)
-            tile_w = max(64, int(round(float(img_w) * 0.60)))
-            tile_h = max(64, int(round(float(road_h) * 0.60)))
-
-            x_starts = [0, max(0, img_w - tile_w)]
-            y_starts = [road_y_start, max(road_y_start, img_h - tile_h)]
-
-            tiles: list[np.ndarray] = []
-            tile_offsets: list[tuple[int, int]] = []
-            for ty in y_starts:
-                for tx in x_starts:
-                    crop = image_bgr[ty : min(img_h, ty + tile_h), tx : min(img_w, tx + tile_w)]
-                    if crop.size > 0:
-                        tiles.append(crop)
-                        tile_offsets.append((tx, ty))
-
-            if tiles:
-                for mdl in active_models:
+        if tiled_ensemble and img_w >= 480 and img_h >= 360:
+            ry0 = int(round(float(img_h) * 0.26))
+            tile_w = max(128, int(round(float(img_w) * 0.60)))
+            tiles: list[np.ndarray] = [
+                image_bgr[ry0:img_h, 0:tile_w],
+                image_bgr[ry0:img_h, max(0, img_w - tile_w) : img_w],
+            ]
+            tile_offsets: list[tuple[int, int]] = [
+                (0, ry0),
+                (max(0, img_w - tile_w), ry0),
+            ]
+            valid_tiles = [(t, off) for t, off in zip(tiles, tile_offsets) if t.size > 0]
+            if valid_tiles:
+                t_imgs = [p[0] for p in valid_tiles]
+                t_offs = [p[1] for p in valid_tiles]
+                for m_idx, mdl in enumerate(active_models[:2]):
                     tile_results = mdl.predict(
-                        source=tiles,
+                        source=t_imgs,
                         imgsz=640,
-                        conf=active_conf,
+                        conf=raw_query_conf + 0.03,
                         iou=iou_threshold,
-                        augment=False,
                         quantize=fp16_opt,
                         device=self.device,
                         verbose=False,
                     )
-                    all_candidates.extend(
-                        self._extract_predictions(
+                    raw_preds.extend(
+                        self._collect_raw_pass(
                             list(tile_results),
-                            tile_offsets,
+                            t_offs,
                             img_w=img_w,
                             img_h=img_h,
                             source_pass="tile",
+                            model_idx=m_idx,
+                            flipped=False,
                         )
                     )
 
-        detections = self._smart_merge_detections(all_candidates, img_w=img_w, img_h=img_h)
+        if tiled_ensemble:
+            road_roi = image_bgr[int(img_h * 0.35) : img_h, :]
+            if road_roi.size > 0:
+                gray_roi = cv2.cvtColor(road_roi, cv2.COLOR_BGR2GRAY)
+                if float(np.mean(gray_roi)) < 80.0 or float(np.std(gray_roi)) < 30.0:
+                    lab = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2LAB)
+                    l_ch, a_ch, b_ch = cv2.split(lab)
+                    l_eq = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l_ch)
+                    enh_bgr = cv2.cvtColor(cv2.merge((l_eq, a_ch, b_ch)), cv2.COLOR_LAB2BGR)
+                    for m_idx, mdl in enumerate(active_models[:2]):
+                        enh_results = mdl.predict(
+                            source=enh_bgr,
+                            imgsz=640,
+                            conf=raw_query_conf + 0.03,
+                            iou=iou_threshold,
+                            quantize=fp16_opt,
+                            device=self.device,
+                            verbose=False,
+                        )
+                        raw_preds.extend(
+                            self._collect_raw_pass(
+                                list(enh_results),
+                                [(0, 0)],
+                                img_w=img_w,
+                                img_h=img_h,
+                                source_pass="clahe",
+                                model_idx=m_idx,
+                                flipped=False,
+                            )
+                        )
+
+        detections, vehicles, pedestrians = self._wbf_fuse_and_filter(
+            raw_preds,
+            img_w=img_w,
+            img_h=img_h,
+            active_conf=active_conf,
+        )
 
         elapsed_ms = round((time.perf_counter() - start_t) * 1000.0, 2)
         annotated = self.draw_detections(image_bgr, detections)
 
-        mode_suffix = "Tiled Ensemble" if tiled_ensemble and len(active_models) >= 1 else "Single-Pass"
+        mode_suffix = "WBF Tiled Ensemble" if tiled_ensemble and len(active_models) >= 1 else "Single-Pass"
         return {
             "annotated_image": annotated,
             "detections": detections,
+            "vehicle_boxes": vehicles,
+            "pedestrian_boxes": pedestrians,
             "inference_ms": elapsed_ms,
             "device_used": self.device_label,
-            "model_name": " + ".join(self.loaded_model_names[:2]),
+            "model_name": " + ".join(self.loaded_model_names[:3]),
             "engine_badge": self.engine_badge,
             "pipeline_mode": mode_suffix,
             "is_custom_model": self.is_custom_road_model,

@@ -1,0 +1,17 @@
+incident_id,timestamp,location_name,latitude,longitude,road_zone,hazard_type,hazard_count,confidence,area_ratio,hpi_score,severity,repair_sla,privacy_redactions,status
+RV-2026-0101,2026-11-24 08:42:15,Pune-Alandi Highway (Dehu Phata Approach),18.67942,73.89185,National / State Highway,Pothole,2,0.924,0.0885,91.85,Critical,Immediate Dispatch (< 24 Hours),1,Pending
+RV-2026-0102,2026-11-24 09:15:30,MITAOE Campus Main Gate Road - Alandi,18.67491,73.89264,School / Hospital / Campus Zone,Pothole,1,0.892,0.062,87.92,Critical,Immediate Dispatch (< 24 Hours),2,Dispatched
+RV-2026-0103,2026-11-24 10:08:44,Indrayani River Bridge Approach - Alandi,18.67725,73.89741,Urban Arterial Road,Alligator Crack,2,0.865,0.094,89.42,Critical,Immediate Dispatch (< 24 Hours),1,Pending
+RV-2026-0104,2026-11-24 11:22:10,Charholi Phata Junction,18.65984,73.89422,Urban Arterial Road,Pothole,1,0.841,0.0495,73.88,Critical,Immediate Dispatch (< 24 Hours),0,Pending
+RV-2026-0105,2026-11-25 08:19:52,Dighi Magazine Chowk - Pune Alandi Road,18.61862,73.87534,National / State Highway,Pothole,3,0.912,0.112,98.4,Critical,Immediate Dispatch (< 24 Hours),3,Pending
+RV-2026-0106,2026-11-25 09:47:03,Kelgaon - Chimbli Bypass Link,18.68631,73.87895,Rural / Service Lane,Longitudinal Crack,1,0.78,0.021,52.49,Moderate,Priority Repair (48 - 72 Hours),0,Pending
+RV-2026-0107,2026-11-25 13:11:29,Moshi Toll Plaza Connector,18.67148,73.84912,National / State Highway,Alligator Crack,2,0.884,0.079,89.55,Critical,Immediate Dispatch (< 24 Hours),2,Dispatched
+RV-2026-0108,2026-11-25 15:36:18,Wadmukhwadi Internal Collector Street,18.64421,73.88673,Residential / Collector Street,Transverse Crack,1,0.764,0.0185,56.94,Moderate,Priority Repair (48 - 72 Hours),1,Pending
+RV-2026-0109,2026-11-26 08:54:07,Vishrantwadi Airport Road Chowk,18.59674,73.87842,Urban Arterial Road,Pothole,2,0.903,0.074,89.26,Critical,Immediate Dispatch (< 24 Hours),2,Pending
+RV-2026-0110,2026-11-26 10:29:41,Alandi Pradakshina Marg (Temple Zone),18.67812,73.89658,School / Hospital / Campus Zone,Transverse Crack,2,0.822,0.043,74.21,Critical,Immediate Dispatch (< 24 Hours),3,Pending
+RV-2026-0111,2026-11-26 14:05:12,Bhosari MIDC Spine Road Corridor,18.63689,73.84761,Urban Arterial Road,Alligator Crack,1,0.848,0.056,78.94,Critical,Immediate Dispatch (< 24 Hours),1,Dispatched
+RV-2026-0112,2026-11-27 09:12:36,Dudulgaon - Moshi Link Road,18.68195,73.86934,Residential / Collector Street,Longitudinal Crack,1,0.742,0.0145,48.92,Moderate,Priority Repair (48 - 72 Hours),0,Pending
+RV-2026-0113,2026-11-27 11:48:22,Chakan - Shikrapur State Highway 55,18.70412,73.86245,National / State Highway,Pothole,2,0.936,0.098,96.82,Critical,Immediate Dispatch (< 24 Hours),2,Pending
+RV-2026-0114,2026-11-27 16:20:05,Charholi Budruk Residential Sector 4,18.65128,73.90814,Residential / Collector Street,Longitudinal Crack,1,0.695,0.0085,43.65,Moderate,Priority Repair (48 - 72 Hours),0,Resolved
+RV-2026-0115,2026-11-28 08:33:49,Markal Industrial Service Lane,18.66941,73.93125,Rural / Service Lane,Transverse Crack,1,0.668,0.0065,33.71,Low,Routine Inspection (14 Days),0,Pending
+RV-2026-0116,2026-11-29 18:32:26,Pune-Alandi Highway (Dehu Phata Corridor),18.67582,73.89314,National / State Highway,Alligator Crack,2,0.604,0.3302,78.954,Critical,Immediate Dispatch (< 24 Hours),0,Pending

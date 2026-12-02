@@ -1,6 +1,7 @@
 import base64
 from datetime import datetime
 import io
+import math
 from pathlib import Path
 import re
 from typing import Any
@@ -222,8 +223,13 @@ def format_timestamp_clean(raw_ts: str) -> str:
         return strip_dashes(txt).upper() or "RECENT SCAN"
 
 
-def encode_base64_jpeg(image_bgr: np.ndarray, quality: int = 90) -> str:
-    ok, buf = cv2.imencode(".jpg", image_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+def encode_base64_jpeg(image_bgr: np.ndarray, quality: int = 86, max_width: int = 1120) -> str:
+    work = image_bgr
+    h, w = work.shape[:2]
+    if w > max_width:
+        nh = max(64, int(round(float(h) * (float(max_width) / float(w)))))
+        work = cv2.resize(work, (max_width, nh), interpolation=cv2.INTER_AREA)
+    ok, buf = cv2.imencode(".jpg", work, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
     if not ok:
         raise RuntimeError("JPEG encoding failed")
     b64 = base64.b64encode(buf.tobytes()).decode("ascii")
@@ -289,8 +295,9 @@ def draw_industrial_detections(
         d_name = normalize_defect_name(str(det.get("hazard_type", "Pothole")))
         w_c = CLASS_WEIGHTS.get(d_name, 0.60)
         a_rel = max(0.0, min(1.0, float(det.get("area_ratio", 0.02))))
+        s_area = min(1.0, math.sqrt(a_rel / 0.12))
         conf = max(0.0, min(1.0, float(det.get("confidence", 0.50))))
-        box_hpi = round(min(1.0, (alpha * a_rel * w_c) + (beta * traffic_density)), 2)
+        box_hpi = round(min(1.0, (alpha * s_area * w_c) + (beta * traffic_density)), 2)
         sev = classify_unit_hpi(box_hpi)
         color = bgr_map.get(sev, (34, 101, 240))
 
@@ -491,18 +498,24 @@ async def scan_road_photo(
     if raw_bgr is None or raw_bgr.size == 0:
         raise HTTPException(status_code=400, detail="Invalid or unreadable road image")
 
-    priv_res = RUNTIME.privacy_filter.apply_privacy_filter(raw_bgr, draw_badges=True)
+    pre_priv = RUNTIME.privacy_filter.apply_privacy_filter(raw_bgr, draw_badges=False)
+    det_res = RUNTIME.detector.detect(
+        pre_priv["anonymized_image"],
+        conf_threshold=conf_clamped,
+        tiled_ensemble=True,
+    )
+    detections = det_res["detections"]
+    priv_res = RUNTIME.privacy_filter.apply_privacy_filter(
+        raw_bgr,
+        draw_badges=True,
+        vehicle_boxes=det_res.get("vehicle_boxes"),
+        pedestrian_boxes=det_res.get("pedestrian_boxes"),
+    )
     masked_bgr = priv_res["anonymized_image"]
     faces_blurred = int(priv_res["faces_blurred"])
     plates_blurred = int(priv_res["plates_blurred"])
     total_blurs = int(priv_res["total_redactions"])
 
-    det_res = RUNTIME.detector.detect(
-        masked_bgr,
-        conf_threshold=conf_clamped,
-        tiled_ensemble=True,
-    )
-    detections = det_res["detections"]
     scene_eval = RUNTIME.hpi_engine.evaluate_scene(
         detections,
         road_zone=road_zone,
@@ -524,13 +537,14 @@ async def scan_road_photo(
             min(1.0, sum(float(d.get("area_ratio", 0.0)) for d in detections)),
             4,
         )
+        s_area = min(1.0, math.sqrt(rel_area / 0.12))
         dom_defect = normalize_defect_name(str(scene_eval.get("dominant_hazard", "Pothole")))
         w_c = CLASS_WEIGHTS.get(dom_defect, 0.60)
         mean_conf = round(
             sum(float(d.get("confidence", 0.0)) for d in detections) / float(hazards_count),
             3,
         )
-        top_hpi = round(min(1.0, (alpha_clamped * rel_area * w_c) + (beta_clamped * td)), 2)
+        top_hpi = round(min(1.0, (alpha_clamped * s_area * w_c) + (beta_clamped * td)), 2)
         severity = classify_unit_hpi(top_hpi)
     else:
         rel_area = 0.0

@@ -334,8 +334,9 @@ export async function renderSampleScanTriplet(opts: {
           : det.defect_class === "Surface Wear"
             ? 0.3
             : 0.6;
+    const boxAreaFactor = Math.min(1, Math.sqrt(Math.max(0, det.area_ratio) / 0.12));
     const boxHpi = Number(
-      Math.min(1, alpha * det.area_ratio * wC + beta * traffic).toFixed(2)
+      Math.min(1, alpha * boxAreaFactor * wC + beta * traffic).toFixed(2)
     );
     const sev = classifyUnitScore(boxHpi);
     const stroke =
@@ -385,8 +386,9 @@ export async function renderSampleScanTriplet(opts: {
         ).toFixed(3)
       )
     : 0;
+  const sArea = count ? Math.min(1, Math.sqrt(Math.max(0, relArea) / 0.12)) : 0;
   const topHpi = count
-    ? Number(Math.min(1, alpha * relArea * wC + beta * traffic).toFixed(2))
+    ? Number(Math.min(1, alpha * sArea * wC + beta * traffic).toFixed(2))
     : 0;
   const severity = count ? classifyUnitScore(topHpi) : "LOW";
   const ns = corridor.latitude >= 0 ? "N" : "S";

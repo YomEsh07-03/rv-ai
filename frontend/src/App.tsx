@@ -38,7 +38,33 @@ const IS_LOCAL_HOST =
   typeof window !== "undefined" &&
   (window.location.hostname === "localhost" ||
     window.location.hostname === "127.0.0.1");
-const API_BASE = ENV_API || (IS_LOCAL_HOST ? "http://localhost:8000" : "");
+const API_BASE = ENV_API ?? (IS_LOCAL_HOST ? "http://localhost:8000" : "");
+
+async function prepareImageForUpload(file: File): Promise<File> {
+  if (file.size <= 2_500_000) return file;
+  const bitmap = await createImageBitmap(file);
+  const maxDim = 1440;
+  const scale =
+    Math.max(bitmap.width, bitmap.height) > maxDim
+      ? maxDim / Math.max(bitmap.width, bitmap.height)
+      : 1;
+  const cw = Math.max(120, Math.round(bitmap.width * scale));
+  const ch = Math.max(90, Math.round(bitmap.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, cw, ch);
+  const blob: Blob = await new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error("Image encode failed"))),
+      "image/jpeg",
+      0.9
+    );
+  });
+  return new File([blob], file.name.replace(/\.[^.]+$/, ".jpg"), {
+    type: "image/jpeg",
+  });
+}
 
 const DEFAULT_CORRIDORS: CorridorPreset[] = [
   {
@@ -213,7 +239,7 @@ export default function App() {
     original: null,
   });
 
-  const backendOnlineRef = useRef<boolean>(Boolean(API_BASE));
+  const backendOnlineRef = useRef<boolean>(true);
   const [cudaOnline, setCudaOnline] = useState(true);
   const [corridors, setCorridors] = useState<CorridorPreset[]>(DEFAULT_CORRIDORS);
   const [samples, setSamples] = useState<SamplePreset[]>(DEFAULT_SAMPLES);
@@ -242,7 +268,7 @@ export default function App() {
   const [loggingHazard, setLoggingHazard] = useState<boolean>(false);
 
   const fetchIncidents = useCallback(async () => {
-    if (backendOnlineRef.current && API_BASE) {
+    if (backendOnlineRef.current) {
       try {
         const resp = await fetch(`${API_BASE}/api/incidents`);
         if (resp.ok) {
@@ -279,7 +305,7 @@ export default function App() {
       const cVal = opts.conf ?? confThreshold;
 
       try {
-        if (backendOnlineRef.current && API_BASE) {
+        if (backendOnlineRef.current) {
           const form = new FormData();
           form.append("corridor", targetCorridor);
           form.append("conf", String(cVal));
@@ -287,12 +313,19 @@ export default function App() {
           form.append("traffic_density", String(td));
 
           if (opts.file) {
-            form.append("file", opts.file);
+            const safeFile = await prepareImageForUpload(opts.file);
+            form.append("file", safeFile);
           } else {
-            form.append(
-              "sample_key",
-              opts.sampleKey || activeSampleKey || "highway_pothole"
-            );
+            const chosenKey =
+              opts.sampleKey || activeSampleKey || "highway_pothole";
+            form.append("sample_key", chosenKey);
+            if (!IS_LOCAL_HOST) {
+              const sResp = await fetch(`/scans/${chosenKey}.webp`);
+              if (sResp.ok) {
+                const sBlob = await sResp.blob();
+                form.append("file", sBlob, `${chosenKey}.webp`);
+              }
+            }
           }
 
           const resp = await fetch(`${API_BASE}/api/scan`, {
@@ -355,26 +388,22 @@ export default function App() {
   useEffect(() => {
     let active = true;
     (async () => {
-      if (API_BASE) {
-        try {
-          const healthResp = await fetch(`${API_BASE}/api/health`);
-          if (healthResp.ok && active) {
-            backendOnlineRef.current = true;
-            const hData = await healthResp.json();
-            setCudaOnline(Boolean(hData.cuda_available));
-            if (Array.isArray(hData.corridors) && hData.corridors.length > 0) {
-              setCorridors(hData.corridors);
-            }
-            if (Array.isArray(hData.samples) && hData.samples.length > 0) {
-              setSamples(hData.samples);
-            }
-          } else {
-            backendOnlineRef.current = false;
+      try {
+        const healthResp = await fetch(`${API_BASE}/api/health`);
+        if (healthResp.ok && active) {
+          backendOnlineRef.current = true;
+          const hData = await healthResp.json();
+          setCudaOnline(Boolean(hData.cuda_available));
+          if (Array.isArray(hData.corridors) && hData.corridors.length > 0) {
+            setCorridors(hData.corridors);
           }
-        } catch {
+          if (Array.isArray(hData.samples) && hData.samples.length > 0) {
+            setSamples(hData.samples);
+          }
+        } else {
           backendOnlineRef.current = false;
         }
-      } else {
+      } catch {
         backendOnlineRef.current = false;
       }
 
@@ -417,8 +446,9 @@ export default function App() {
       };
     }
     const areaR = scanResult.relative_area;
+    const sArea = Math.min(1, Math.sqrt(Math.max(0, areaR) / 0.12));
     const wC = scanResult.class_weight;
-    const rawHpi = alphaWeight * areaR * wC + beta * trafficOverride;
+    const rawHpi = alphaWeight * sArea * wC + beta * trafficOverride;
     const clampedHpi = Number(Math.min(1, Math.max(0, rawHpi)).toFixed(2));
     const sev = classifyUnitScore(clampedHpi);
     return {
@@ -427,7 +457,7 @@ export default function App() {
       beta,
       areaRatio: areaR,
       classWeight: wC,
-      equation: `HPI = (${alphaWeight.toFixed(2)} x ${areaR.toFixed(3)} x ${wC.toFixed(2)}) + (${beta.toFixed(2)} x ${trafficOverride.toFixed(2)}) = ${clampedHpi.toFixed(2)}`,
+      equation: `HPI = (${alphaWeight.toFixed(2)} x ${sArea.toFixed(3)} x ${wC.toFixed(2)}) + (${beta.toFixed(2)} x ${trafficOverride.toFixed(2)}) = ${clampedHpi.toFixed(2)}`,
     };
   }, [alphaWeight, scanResult, trafficOverride]);
 
@@ -499,7 +529,7 @@ export default function App() {
       const lat = useExif ? scanResult.latitude : matched.latitude;
       const lon = useExif ? scanResult.longitude : matched.longitude;
 
-      if (backendOnlineRef.current && API_BASE) {
+      if (backendOnlineRef.current) {
         const resp = await fetch(`${API_BASE}/api/incidents`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -559,7 +589,7 @@ export default function App() {
   const handleToggleRowStatus = async (item: HazardIncident) => {
     const nextSt = nextDispatchStatus(item.status);
     try {
-      if (backendOnlineRef.current && API_BASE) {
+      if (backendOnlineRef.current) {
         const resp = await fetch(
           `${API_BASE}/api/incidents/${encodeURIComponent(item.id)}`,
           {
@@ -585,7 +615,7 @@ export default function App() {
   };
 
   const handleExportCsv = () => {
-    if (backendOnlineRef.current && API_BASE) {
+    if (backendOnlineRef.current) {
       window.location.href = `${API_BASE}/api/incidents/export`;
       return;
     }

@@ -1,0 +1,703 @@
+{
+  "corridors": [
+    {
+      "name": "Moshi Alandi Highway Junction",
+      "latitude": 18.6789,
+      "longitude": 73.8542,
+      "road_zone": "National / State Highway",
+      "traffic_density": 0.95
+    },
+    {
+      "name": "Pune Nashik Highway Bhosari",
+      "latitude": 18.6298,
+      "longitude": 73.8475,
+      "road_zone": "National / State Highway",
+      "traffic_density": 0.95
+    },
+    {
+      "name": "Dighi Vishrantwadi Stretch",
+      "latitude": 18.6185,
+      "longitude": 73.8764,
+      "road_zone": "National / State Highway",
+      "traffic_density": 0.9
+    },
+    {
+      "name": "MITAOE Main Gate Road Alandi",
+      "latitude": 18.6752,
+      "longitude": 73.8925,
+      "road_zone": "School / Hospital / Campus Zone",
+      "traffic_density": 0.85
+    },
+    {
+      "name": "Alandi Dehu Phata Road",
+      "latitude": 18.6815,
+      "longitude": 73.884,
+      "road_zone": "Urban Arterial Road",
+      "traffic_density": 0.85
+    },
+    {
+      "name": "Indrayani River Bridge Approach Alandi",
+      "latitude": 18.6773,
+      "longitude": 73.8974,
+      "road_zone": "Urban Arterial Road",
+      "traffic_density": 0.8
+    },
+    {
+      "name": "Charholi Budruk Collector Street",
+      "latitude": 18.6513,
+      "longitude": 73.9081,
+      "road_zone": "Residential / Collector Street",
+      "traffic_density": 0.6
+    }
+  ],
+  "samples": [
+    {
+      "key": "highway_pothole",
+      "label": "Highway Pothole",
+      "corridor": "Moshi Alandi Highway Junction"
+    },
+    {
+      "key": "cracked_street",
+      "label": "Cracked Street",
+      "corridor": "Alandi Dehu Phata Road"
+    },
+    {
+      "key": "dashcam_plate",
+      "label": "Dashcam Plate",
+      "corridor": "MITAOE Main Gate Road Alandi"
+    }
+  ],
+  "sample_scans": {
+    "highway_pothole": {
+      "source_name": "Highway Pothole",
+      "corridor": "Moshi Alandi Highway Junction",
+      "road_zone": "National / State Highway",
+      "latitude": 18.6789,
+      "longitude": 73.8542,
+      "gps_text": "18.6789 N 73.8542 E",
+      "exif_gps_used": false,
+      "hazards_count": 1,
+      "dominant_defect": "Pothole",
+      "class_weight": 1.0,
+      "relative_area": 0.0778,
+      "area_pct": 7.8,
+      "mean_confidence": 0.866,
+      "conf_pct": 86.6,
+      "alpha": 0.7,
+      "beta": 0.3,
+      "traffic_density": 0.95,
+      "conf_threshold": 0.25,
+      "top_hpi": 0.34,
+      "severity": "MODERATE",
+      "privacy_blurs": 0,
+      "faces_blurred": 0,
+      "plates_blurred": 0,
+      "active_engine": "YOLOV8 ENSEMBLE CUDA (NVIDIA GEFORCE RTX 5060 LAPTOP GPU)",
+      "inference_ms": 3764.7,
+      "detections": [
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.866,
+          "area_ratio": 0.0778,
+          "bbox": [
+            288,
+            518,
+            758,
+            696
+          ]
+        }
+      ],
+      "images": {
+        "detected": "/scans/highway_pothole_detected.jpg",
+        "privacy_masked": "/scans/highway_pothole_privacy.jpg",
+        "original": "/scans/highway_pothole_original.jpg"
+      }
+    },
+    "cracked_street": {
+      "source_name": "Cracked Street",
+      "corridor": "Alandi Dehu Phata Road",
+      "road_zone": "Urban Arterial Road",
+      "latitude": 18.6815,
+      "longitude": 73.884,
+      "gps_text": "18.6815 N 73.8840 E",
+      "exif_gps_used": false,
+      "hazards_count": 10,
+      "dominant_defect": "Alligator Crack",
+      "class_weight": 0.85,
+      "relative_area": 0.7046,
+      "area_pct": 70.5,
+      "mean_confidence": 0.488,
+      "conf_pct": 48.8,
+      "alpha": 0.7,
+      "beta": 0.3,
+      "traffic_density": 0.85,
+      "conf_threshold": 0.25,
+      "top_hpi": 0.67,
+      "severity": "CRITICAL",
+      "privacy_blurs": 0,
+      "faces_blurred": 0,
+      "plates_blurred": 0,
+      "active_engine": "YOLOV8 ENSEMBLE CUDA (NVIDIA GEFORCE RTX 5060 LAPTOP GPU)",
+      "inference_ms": 602.0,
+      "detections": [
+        {
+          "defect_class": "Alligator Crack",
+          "confidence": 0.82,
+          "area_ratio": 0.1674,
+          "bbox": [
+            22,
+            355,
+            717,
+            614
+          ]
+        },
+        {
+          "defect_class": "Alligator Crack",
+          "confidence": 0.795,
+          "area_ratio": 0.269,
+          "bbox": [
+            2,
+            477,
+            718,
+            881
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.311,
+          "area_ratio": 0.106,
+          "bbox": [
+            675,
+            477,
+            947,
+            896
+          ]
+        },
+        {
+          "defect_class": "Longitudinal Crack",
+          "confidence": 0.254,
+          "area_ratio": 0.1207,
+          "bbox": [
+            686,
+            373,
+            936,
+            892
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.604,
+          "area_ratio": 0.0082,
+          "bbox": [
+            464,
+            580,
+            717,
+            615
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.66,
+          "area_ratio": 0.0017,
+          "bbox": [
+            912,
+            379,
+            984,
+            405
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.553,
+          "area_ratio": 0.002,
+          "bbox": [
+            811,
+            424,
+            880,
+            455
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.335,
+          "area_ratio": 0.0033,
+          "bbox": [
+            480,
+            532,
+            579,
+            568
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.289,
+          "area_ratio": 0.0014,
+          "bbox": [
+            480,
+            477,
+            538,
+            503
+          ]
+        },
+        {
+          "defect_class": "Transverse Crack",
+          "confidence": 0.256,
+          "area_ratio": 0.0249,
+          "bbox": [
+            510,
+            770,
+            745,
+            884
+          ]
+        }
+      ],
+      "images": {
+        "detected": "/scans/cracked_street_detected.jpg",
+        "privacy_masked": "/scans/cracked_street_privacy.jpg",
+        "original": "/scans/cracked_street_original.jpg"
+      }
+    },
+    "dashcam_plate": {
+      "source_name": "Dashcam Plate",
+      "corridor": "MITAOE Main Gate Road Alandi",
+      "road_zone": "School / Hospital / Campus Zone",
+      "latitude": 18.6752,
+      "longitude": 73.8925,
+      "gps_text": "18.6752 N 73.8925 E",
+      "exif_gps_used": false,
+      "hazards_count": 3,
+      "dominant_defect": "Pothole",
+      "class_weight": 1.0,
+      "relative_area": 0.0607,
+      "area_pct": 6.1,
+      "mean_confidence": 0.52,
+      "conf_pct": 52.0,
+      "alpha": 0.7,
+      "beta": 0.3,
+      "traffic_density": 0.85,
+      "conf_threshold": 0.25,
+      "top_hpi": 0.3,
+      "severity": "MODERATE",
+      "privacy_blurs": 2,
+      "faces_blurred": 1,
+      "plates_blurred": 1,
+      "active_engine": "YOLOV8 ENSEMBLE CUDA (NVIDIA GEFORCE RTX 5060 LAPTOP GPU)",
+      "inference_ms": 647.26,
+      "detections": [
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.88,
+          "area_ratio": 0.0486,
+          "bbox": [
+            115,
+            658,
+            452,
+            813
+          ]
+        },
+        {
+          "defect_class": "Pothole",
+          "confidence": 0.356,
+          "area_ratio": 0.0065,
+          "bbox": [
+            437,
+            514,
+            527,
+            592
+          ]
+        },
+        {
+          "defect_class": "Longitudinal Crack",
+          "confidence": 0.324,
+          "area_ratio": 0.0056,
+          "bbox": [
+            686,
+            436,
+            720,
+            612
+          ]
+        }
+      ],
+      "images": {
+        "detected": "/scans/dashcam_plate_detected.jpg",
+        "privacy_masked": "/scans/dashcam_plate_privacy.jpg",
+        "original": "/scans/dashcam_plate_original.jpg"
+      }
+    }
+  },
+  "incidents": [
+    {
+      "id": "RV-2026-0105",
+      "display_id": "RV105",
+      "corridor": "Dighi Magazine Chowk Pune Alandi Road",
+      "road_zone": "National / State Highway",
+      "defect_class": "Pothole",
+      "category_key": "POTHOLES",
+      "hazards_count": 3,
+      "latitude": 18.61862,
+      "longitude": 73.87534,
+      "gps_text": "18.6186 N 73.8753 E",
+      "area_ratio": 0.112,
+      "area_pct": 11.2,
+      "confidence": 0.912,
+      "conf_pct": 91.2,
+      "hpi": 0.98,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 3,
+      "timestamp_label": "25 NOV 2026 08:19"
+    },
+    {
+      "id": "RV-2026-0113",
+      "display_id": "RV113",
+      "corridor": "Chakan Shikrapur State Highway 55",
+      "road_zone": "National / State Highway",
+      "defect_class": "Pothole",
+      "category_key": "POTHOLES",
+      "hazards_count": 2,
+      "latitude": 18.70412,
+      "longitude": 73.86245,
+      "gps_text": "18.7041 N 73.8624 E",
+      "area_ratio": 0.098,
+      "area_pct": 9.8,
+      "confidence": 0.936,
+      "conf_pct": 93.6,
+      "hpi": 0.97,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 2,
+      "timestamp_label": "27 NOV 2026 11:48"
+    },
+    {
+      "id": "RV-2026-0101",
+      "display_id": "RV101",
+      "corridor": "Pune Alandi Highway Dehu Phata Approach",
+      "road_zone": "National / State Highway",
+      "defect_class": "Pothole",
+      "category_key": "POTHOLES",
+      "hazards_count": 2,
+      "latitude": 18.67942,
+      "longitude": 73.89185,
+      "gps_text": "18.6794 N 73.8919 E",
+      "area_ratio": 0.0885,
+      "area_pct": 8.8,
+      "confidence": 0.924,
+      "conf_pct": 92.4,
+      "hpi": 0.92,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 1,
+      "timestamp_label": "24 NOV 2026 08:42"
+    },
+    {
+      "id": "RV-2026-0107",
+      "display_id": "RV107",
+      "corridor": "Moshi Toll Plaza Connector",
+      "road_zone": "National / State Highway",
+      "defect_class": "Alligator Crack",
+      "category_key": "ALLIGATOR CRACKS",
+      "hazards_count": 2,
+      "latitude": 18.67148,
+      "longitude": 73.84912,
+      "gps_text": "18.6715 N 73.8491 E",
+      "area_ratio": 0.079,
+      "area_pct": 7.9,
+      "confidence": 0.884,
+      "conf_pct": 88.4,
+      "hpi": 0.9,
+      "severity": "CRITICAL",
+      "status": "DISPATCHED",
+      "privacy_blurs": 2,
+      "timestamp_label": "25 NOV 2026 13:11"
+    },
+    {
+      "id": "RV-2026-0103",
+      "display_id": "RV103",
+      "corridor": "Indrayani River Bridge Approach Alandi",
+      "road_zone": "Urban Arterial Road",
+      "defect_class": "Alligator Crack",
+      "category_key": "ALLIGATOR CRACKS",
+      "hazards_count": 2,
+      "latitude": 18.67725,
+      "longitude": 73.89741,
+      "gps_text": "18.6773 N 73.8974 E",
+      "area_ratio": 0.094,
+      "area_pct": 9.4,
+      "confidence": 0.865,
+      "conf_pct": 86.5,
+      "hpi": 0.89,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 1,
+      "timestamp_label": "24 NOV 2026 10:08"
+    },
+    {
+      "id": "RV-2026-0109",
+      "display_id": "RV109",
+      "corridor": "Vishrantwadi Airport Road Chowk",
+      "road_zone": "Urban Arterial Road",
+      "defect_class": "Pothole",
+      "category_key": "POTHOLES",
+      "hazards_count": 2,
+      "latitude": 18.59674,
+      "longitude": 73.87842,
+      "gps_text": "18.5967 N 73.8784 E",
+      "area_ratio": 0.074,
+      "area_pct": 7.4,
+      "confidence": 0.903,
+      "conf_pct": 90.3,
+      "hpi": 0.89,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 2,
+      "timestamp_label": "26 NOV 2026 08:54"
+    },
+    {
+      "id": "RV-2026-0102",
+      "display_id": "RV102",
+      "corridor": "MITAOE Campus Main Gate Road Alandi",
+      "road_zone": "School / Hospital / Campus Zone",
+      "defect_class": "Pothole",
+      "category_key": "POTHOLES",
+      "hazards_count": 1,
+      "latitude": 18.67491,
+      "longitude": 73.89264,
+      "gps_text": "18.6749 N 73.8926 E",
+      "area_ratio": 0.062,
+      "area_pct": 6.2,
+      "confidence": 0.892,
+      "conf_pct": 89.2,
+      "hpi": 0.88,
+      "severity": "CRITICAL",
+      "status": "DISPATCHED",
+      "privacy_blurs": 2,
+      "timestamp_label": "24 NOV 2026 09:15"
+    },
+    {
+      "id": "RV-2026-0116",
+      "display_id": "RV116",
+      "corridor": "Pune Alandi Highway Dehu Phata Corridor",
+      "road_zone": "National / State Highway",
+      "defect_class": "Alligator Crack",
+      "category_key": "ALLIGATOR CRACKS",
+      "hazards_count": 2,
+      "latitude": 18.67582,
+      "longitude": 73.89314,
+      "gps_text": "18.6758 N 73.8931 E",
+      "area_ratio": 0.3302,
+      "area_pct": 33.0,
+      "confidence": 0.604,
+      "conf_pct": 60.4,
+      "hpi": 0.79,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 0,
+      "timestamp_label": "29 NOV 2026 18:32"
+    },
+    {
+      "id": "RV-2026-0111",
+      "display_id": "RV111",
+      "corridor": "Bhosari MIDC Spine Road Corridor",
+      "road_zone": "Urban Arterial Road",
+      "defect_class": "Alligator Crack",
+      "category_key": "ALLIGATOR CRACKS",
+      "hazards_count": 1,
+      "latitude": 18.63689,
+      "longitude": 73.84761,
+      "gps_text": "18.6369 N 73.8476 E",
+      "area_ratio": 0.056,
+      "area_pct": 5.6,
+      "confidence": 0.848,
+      "conf_pct": 84.8,
+      "hpi": 0.79,
+      "severity": "CRITICAL",
+      "status": "DISPATCHED",
+      "privacy_blurs": 1,
+      "timestamp_label": "26 NOV 2026 14:05"
+    },
+    {
+      "id": "RV-2026-0104",
+      "display_id": "RV104",
+      "corridor": "Charholi Phata Junction",
+      "road_zone": "Urban Arterial Road",
+      "defect_class": "Pothole",
+      "category_key": "POTHOLES",
+      "hazards_count": 1,
+      "latitude": 18.65984,
+      "longitude": 73.89422,
+      "gps_text": "18.6598 N 73.8942 E",
+      "area_ratio": 0.0495,
+      "area_pct": 5.0,
+      "confidence": 0.841,
+      "conf_pct": 84.1,
+      "hpi": 0.74,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 0,
+      "timestamp_label": "24 NOV 2026 11:22"
+    },
+    {
+      "id": "RV-2026-0110",
+      "display_id": "RV110",
+      "corridor": "Alandi Pradakshina Marg Temple Zone",
+      "road_zone": "School / Hospital / Campus Zone",
+      "defect_class": "Transverse Crack",
+      "category_key": "TRANSVERSE CRACKS",
+      "hazards_count": 2,
+      "latitude": 18.67812,
+      "longitude": 73.89658,
+      "gps_text": "18.6781 N 73.8966 E",
+      "area_ratio": 0.043,
+      "area_pct": 4.3,
+      "confidence": 0.822,
+      "conf_pct": 82.2,
+      "hpi": 0.74,
+      "severity": "CRITICAL",
+      "status": "PENDING",
+      "privacy_blurs": 3,
+      "timestamp_label": "26 NOV 2026 10:29"
+    },
+    {
+      "id": "RV-2026-0108",
+      "display_id": "RV108",
+      "corridor": "Wadmukhwadi Internal Collector Street",
+      "road_zone": "Residential / Collector Street",
+      "defect_class": "Transverse Crack",
+      "category_key": "TRANSVERSE CRACKS",
+      "hazards_count": 1,
+      "latitude": 18.64421,
+      "longitude": 73.88673,
+      "gps_text": "18.6442 N 73.8867 E",
+      "area_ratio": 0.0185,
+      "area_pct": 1.8,
+      "confidence": 0.764,
+      "conf_pct": 76.4,
+      "hpi": 0.57,
+      "severity": "MODERATE",
+      "status": "PENDING",
+      "privacy_blurs": 1,
+      "timestamp_label": "25 NOV 2026 15:36"
+    },
+    {
+      "id": "RV-2026-0106",
+      "display_id": "RV106",
+      "corridor": "Kelgaon Chimbli Bypass Link",
+      "road_zone": "Rural / Service Lane",
+      "defect_class": "Longitudinal Crack",
+      "category_key": "LONGITUDINAL CRACKS",
+      "hazards_count": 1,
+      "latitude": 18.68631,
+      "longitude": 73.87895,
+      "gps_text": "18.6863 N 73.8790 E",
+      "area_ratio": 0.021,
+      "area_pct": 2.1,
+      "confidence": 0.78,
+      "conf_pct": 78.0,
+      "hpi": 0.52,
+      "severity": "MODERATE",
+      "status": "PENDING",
+      "privacy_blurs": 0,
+      "timestamp_label": "25 NOV 2026 09:47"
+    },
+    {
+      "id": "RV-2026-0112",
+      "display_id": "RV112",
+      "corridor": "Dudulgaon Moshi Link Road",
+      "road_zone": "Residential / Collector Street",
+      "defect_class": "Longitudinal Crack",
+      "category_key": "LONGITUDINAL CRACKS",
+      "hazards_count": 1,
+      "latitude": 18.68195,
+      "longitude": 73.86934,
+      "gps_text": "18.6820 N 73.8693 E",
+      "area_ratio": 0.0145,
+      "area_pct": 1.5,
+      "confidence": 0.742,
+      "conf_pct": 74.2,
+      "hpi": 0.49,
+      "severity": "MODERATE",
+      "status": "PENDING",
+      "privacy_blurs": 0,
+      "timestamp_label": "27 NOV 2026 09:12"
+    },
+    {
+      "id": "RV-2026-0114",
+      "display_id": "RV114",
+      "corridor": "Charholi Budruk Residential Sector 4",
+      "road_zone": "Residential / Collector Street",
+      "defect_class": "Longitudinal Crack",
+      "category_key": "LONGITUDINAL CRACKS",
+      "hazards_count": 1,
+      "latitude": 18.65128,
+      "longitude": 73.90814,
+      "gps_text": "18.6513 N 73.9081 E",
+      "area_ratio": 0.0085,
+      "area_pct": 0.9,
+      "confidence": 0.695,
+      "conf_pct": 69.5,
+      "hpi": 0.44,
+      "severity": "MODERATE",
+      "status": "FIXED",
+      "privacy_blurs": 0,
+      "timestamp_label": "27 NOV 2026 16:20"
+    },
+    {
+      "id": "RV-2026-0115",
+      "display_id": "RV115",
+      "corridor": "Markal Industrial Service Lane",
+      "road_zone": "Rural / Service Lane",
+      "defect_class": "Transverse Crack",
+      "category_key": "TRANSVERSE CRACKS",
+      "hazards_count": 1,
+      "latitude": 18.66941,
+      "longitude": 73.93125,
+      "gps_text": "18.6694 N 73.9313 E",
+      "area_ratio": 0.0065,
+      "area_pct": 0.7,
+      "confidence": 0.668,
+      "conf_pct": 66.8,
+      "hpi": 0.34,
+      "severity": "LOW",
+      "status": "PENDING",
+      "privacy_blurs": 0,
+      "timestamp_label": "28 NOV 2026 08:33"
+    }
+  ],
+  "breakdown": [
+    {
+      "key": "POTHOLES",
+      "defect": "Pothole",
+      "weight": 1.0,
+      "tone": "orange",
+      "count": 6
+    },
+    {
+      "key": "ALLIGATOR CRACKS",
+      "defect": "Alligator Crack",
+      "weight": 0.85,
+      "tone": "yellow",
+      "count": 4
+    },
+    {
+      "key": "TRANSVERSE CRACKS",
+      "defect": "Transverse Crack",
+      "weight": 0.6,
+      "tone": "blue",
+      "count": 3
+    },
+    {
+      "key": "LONGITUDINAL CRACKS",
+      "defect": "Longitudinal Crack",
+      "weight": 0.6,
+      "tone": "pink",
+      "count": 3
+    },
+    {
+      "key": "SURFACE WEAR",
+      "defect": "Surface Wear",
+      "weight": 0.3,
+      "tone": "ink",
+      "count": 0
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+path: ./dataset
+train: images/train
+val: images/val
+nc: 4
+names:
+  0: Pothole
+  1: Longitudinal Crack
+  2: Transverse Crack
+  3: Alligator Crack

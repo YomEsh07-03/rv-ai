@@ -585,8 +585,9 @@ export async function runBrowserCanvasScan(opts: {
         : box.defect === "Alligator Crack"
           ? 0.85
           : 0.6;
+    const boxAreaFactor = Math.min(1, Math.sqrt(Math.max(0, areaR) / 0.12));
     const boxHpi = Number(
-      Math.min(1, opts.alpha * areaR * wC + beta * opts.traffic).toFixed(2)
+      Math.min(1, opts.alpha * boxAreaFactor * wC + beta * opts.traffic).toFixed(2)
     );
     const sev = classifyUnitScore(boxHpi);
     const stroke =
@@ -624,8 +625,9 @@ export async function runBrowserCanvasScan(opts: {
       chosen.reduce((acc, c) => acc + c.score, 0) / chosen.length
     ).toFixed(3)
   );
+  const sArea = Math.min(1, Math.sqrt(Math.max(0, relArea) / 0.12));
   const topHpi = Number(
-    Math.min(1, opts.alpha * relArea * wC + beta * opts.traffic).toFixed(2)
+    Math.min(1, opts.alpha * sArea * wC + beta * opts.traffic).toFixed(2)
   );
   const severity = classifyUnitScore(topHpi);
   const elapsed = Math.max(18, Math.round(performance.now() - t0));
